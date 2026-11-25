@@ -37,9 +37,24 @@ class ArangoDBWorkspaceManager:
         self.db_name = db_name
         
         self.client = ArangoClient(hosts=self.host)
-        self.db = self.client.db(self.db_name, username=self.username, password=self.password)
+        try:
+            self.db = self.client.db(self.db_name, username=self.username, password=self.password)
+        except BaseException:
+            self.client.close()
+            raise
         
         logger.info(f"Initialized Workspace Manager for {self.db_name}")
+
+    def close(self):
+        if self.client is not None:
+            self.client.close()
+            self.client = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.close()
     
     def list_workspaces(self) -> Dict[str, List[str]]:
         """
@@ -169,11 +184,11 @@ class ArangoDBStorage(BaseGraphStorage):
             )
             self.db.version()
             logger.info("Connected to ArangoDB")
+            self._setup_collections()
         except Exception as e:
+            self.client.close()
             logger.error(f"Failed to connect: {e}")
             raise
-        
-        self._setup_collections()
     
     def _setup_collections(self):
         nodes_name = f"{self.namespace}_nodes"
@@ -206,7 +221,12 @@ class ArangoDBStorage(BaseGraphStorage):
         return clean_id
     
     async def close(self):
-        pass
+        await self.finalize()
+
+    async def finalize(self):
+        if self.client is not None:
+            self.client.close()
+            self.client = None
     
     async def __aexit__(self, exc_type, exc, tb):
         await self.close()
@@ -648,10 +668,10 @@ class ArangoDBStorage(BaseGraphStorage):
     async def list_all_workspaces(self) -> Dict[str, List[str]]:
         """List all available workspaces in the database"""
         try:
-            manager = ArangoDBWorkspaceManager(
+            with ArangoDBWorkspaceManager(
                 self.host, self.username, self.password, self.db_name
-            )
-            return manager.list_workspaces()
+            ) as manager:
+                return manager.list_workspaces()
         except Exception as e:
             logger.error(f"Error listing workspaces: {e}")
             return {}
@@ -659,10 +679,10 @@ class ArangoDBStorage(BaseGraphStorage):
     async def get_workspace_stats(self) -> Dict[str, int]:
         """Get statistics for the current workspace"""
         try:
-            manager = ArangoDBWorkspaceManager(
+            with ArangoDBWorkspaceManager(
                 self.host, self.username, self.password, self.db_name
-            )
-            return manager.get_workspace_stats(self.namespace)
+            ) as manager:
+                return manager.get_workspace_stats(self.namespace)
         except Exception as e:
             logger.error(f"Error getting workspace stats: {e}")
             return {}
@@ -702,11 +722,16 @@ class ArangoDBKVStorage(BaseKVStorage):
                 password=self.password
             )
             logger.info("Connected to ArangoDB for KV Storage")
+            self._setup_kv_collection()
         except Exception as e:
+            self.client.close()
             logger.error(f"Failed to connect: {e}")
             raise
-        
-        self._setup_kv_collection()
+
+    async def finalize(self):
+        if self.client is not None:
+            self.client.close()
+            self.client = None
     
     def _setup_kv_collection(self):
         """Setup KV collection for document storage"""
@@ -841,10 +866,10 @@ class ArangoDBKVStorage(BaseKVStorage):
     async def list_all_workspaces(self) -> Dict[str, List[str]]:
         """List all available workspaces in the database"""
         try:
-            manager = ArangoDBWorkspaceManager(
+            with ArangoDBWorkspaceManager(
                 self.host, self.username, self.password, self.db_name
-            )
-            return manager.list_workspaces()
+            ) as manager:
+                return manager.list_workspaces()
         except Exception as e:
             logger.error(f"Error listing workspaces: {e}")
             return {}
@@ -1018,11 +1043,16 @@ class ArangoDBVectorStorage(BaseVectorStorage):
                 password=self.password
             )
             logger.info("Connected to ArangoDB for Vector Storage")
+            self._setup_vector_collection()
         except Exception as e:
+            self.client.close()
             logger.error(f"Failed to connect: {e}")
             raise
-        
-        self._setup_vector_collection()
+
+    async def finalize(self):
+        if self.client is not None:
+            self.client.close()
+            self.client = None
     
     def _detect_embedding_dimension(self) -> int:
         """Auto-detect embedding dimension by generating a test embedding"""
@@ -1286,10 +1316,10 @@ class ArangoDBVectorStorage(BaseVectorStorage):
     async def list_all_workspaces(self) -> Dict[str, List[str]]:
         """List all available workspaces in the database"""
         try:
-            manager = ArangoDBWorkspaceManager(
+            with ArangoDBWorkspaceManager(
                 self.host, self.username, self.password, self.db_name
-            )
-            return manager.list_workspaces()
+            ) as manager:
+                return manager.list_workspaces()
         except Exception as e:
             logger.error(f"Error listing workspaces: {e}")
             return {}
@@ -1297,10 +1327,10 @@ class ArangoDBVectorStorage(BaseVectorStorage):
     async def get_workspace_stats(self) -> Dict[str, int]:
         """Get statistics for the current workspace"""
         try:
-            manager = ArangoDBWorkspaceManager(
+            with ArangoDBWorkspaceManager(
                 self.host, self.username, self.password, self.db_name
-            )
-            return manager.get_workspace_stats(self.namespace)
+            ) as manager:
+                return manager.get_workspace_stats(self.namespace)
         except Exception as e:
             logger.error(f"Error getting workspace stats: {e}")
             return {}
@@ -1534,11 +1564,16 @@ class ArangoDBDocStatusStorage(DocStatusStorage):
                 password=self.password
             )
             logger.info("Connected to ArangoDB for Doc Status Storage")
+            self._setup_doc_status_collection()
         except Exception as e:
+            self.client.close()
             logger.error(f"Failed to connect: {e}")
             raise
-        
-        self._setup_doc_status_collection()
+
+    async def finalize(self):
+        if self.client is not None:
+            self.client.close()
+            self.client = None
     
     def _setup_doc_status_collection(self):
         """Setup doc status collection"""
@@ -1980,10 +2015,10 @@ class ArangoDBDocStatusStorage(DocStatusStorage):
     async def list_all_workspaces(self) -> Dict[str, List[str]]:
         """List all available workspaces in the database"""
         try:
-            manager = ArangoDBWorkspaceManager(
+            with ArangoDBWorkspaceManager(
                 self.host, self.username, self.password, self.db_name
-            )
-            return manager.list_workspaces()
+            ) as manager:
+                return manager.list_workspaces()
         except Exception as e:
             logger.error(f"Error listing workspaces: {e}")
             return {}
@@ -1991,10 +2026,10 @@ class ArangoDBDocStatusStorage(DocStatusStorage):
     async def get_workspace_stats(self) -> Dict[str, int]:
         """Get statistics for the current workspace"""
         try:
-            manager = ArangoDBWorkspaceManager(
+            with ArangoDBWorkspaceManager(
                 self.host, self.username, self.password, self.db_name
-            )
-            return manager.get_workspace_stats(self.namespace)
+            ) as manager:
+                return manager.get_workspace_stats(self.namespace)
         except Exception as e:
             logger.error(f"Error getting workspace stats: {e}")
             return {}
