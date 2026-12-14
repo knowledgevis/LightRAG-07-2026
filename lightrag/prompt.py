@@ -17,7 +17,7 @@ PROMPTS["DEFAULT_COMPLETION_DELIMITER"] = "<|COMPLETE|>"
 # replacing the full prompt template string in PROMPTS.
 PROMPTS[
     "default_entity_types_guidance"
-] = """Classify each entity using one of the following types. If no type fits, use `Other`.
+] = """Classify each entity using one of the following types. If no type fits, use `Other`. 
 
 - Organoid: Lab-grown or naturally occurring organ-like structures
 - Organ: Anatomical structures that are part of living organisms
@@ -32,7 +32,13 @@ PROMPTS[
 - Reagent: Substances used in chemical reactions or experiments
 - Data: Quantitative or structured information (statistics, datasets, measurements)
 - Artifact: Physical or digital objects created by humans (tools, software, devices)
-- NaturalObject: Natural non-living objects (minerals, components, chemical compounds that don't match other categories)"""
+- NaturalObject: Natural non-living objects (minerals, components, chemical compounds that don't match other categories)
+
+There are additional rules to prevent potential strings to be considered as entities:
+
+- Do not classify names of individuals as entities (e.g. John Doe; Doe, J.; Smith, A.; are not to be classified as entities).
+- Do not classify figure names as entities (e.g. Figure 1; Fig. 2; are not to be classified as entities).
+"""
 
 # Wrapper block for the optional per-chunk section breadcrumb. The
 # `---Section Context---` heading lives ONLY here so the extraction code never

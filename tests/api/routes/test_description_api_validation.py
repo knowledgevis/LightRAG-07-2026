@@ -1,4 +1,5 @@
 import pytest
+from unittest.mock import AsyncMock
 
 from lightrag.constants import SOURCE_IDS_LIMIT_METHOD_KEEP
 from lightrag.constants import GRAPH_FIELD_SEP
@@ -153,6 +154,24 @@ async def test_acreate_entity_rejects_empty_description():
             entity_name="EntityA",
             entity_data={"description": "   "},
         )
+
+
+@pytest.mark.asyncio
+async def test_acreate_entity_persists_description_url(monkeypatch):
+    graph = DummyMergeGraphStorage()
+    vectors = DummyVectorStorage()
+    monkeypatch.setattr(utils_graph, "get_storage_keyed_lock", lambda *args, **kwargs: DummyAsyncContext())
+    monkeypatch.setattr(utils_graph, "_persist_graph_updates", AsyncMock())
+    monkeypatch.setattr(utils_graph, "get_entity_info", AsyncMock(return_value={}))
+    await utils_graph.acreate_entity(
+        chunk_entity_relation_graph=graph,
+        entities_vdb=vectors,
+        relationships_vdb=None,
+        entity_name="NewEntity",
+        entity_data={"description": "A definition", "description_url": "https://example.org/id"},
+    )
+    assert graph.nodes["NewEntity"]["description_url"] == "https://example.org/id"
+    assert graph.nodes["NewEntity"]["description"] == "A definition"
 
 
 @pytest.mark.asyncio

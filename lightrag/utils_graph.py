@@ -992,6 +992,8 @@ async def acreate_entity(
                 "file_path": entity_data.get("file_path", "manual_creation"),
                 "created_at": int(time.time()),
             }
+            if "description_url" in entity_data:
+                node_data["description_url"] = entity_data["description_url"]
 
             # Add entity to knowledge graph
             await chunk_entity_relation_graph.upsert_node(entity_name, node_data)

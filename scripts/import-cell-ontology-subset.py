@@ -111,9 +111,7 @@ def post_json(base_url: str, path: str, payload: dict, headers: dict, timeout: f
         headers={"Content-Type": "application/json", **headers},
         method="POST",
     )
-    print(request.full_url)
-    print(request.headers)
-    print(request.data)
+
     try:
         with urlopen(request, timeout=timeout) as response:
             result = json.load(response)
